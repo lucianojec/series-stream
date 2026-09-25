@@ -49,21 +49,30 @@ services:
     networks:
       - randomtv
 
+  frontend:
+    build: ./frontend
+    container_name: randomtv-frontend
+    restart: unless-stopped
+    expose:
+      - "80"
+    networks:
+      - randomtv
+
   nginx:
     image: nginx:1.27-alpine
     container_name: randomtv-nginx
     restart: unless-stopped
     depends_on:
       - backend
+      - frontend
     ports:
       - "${HTTP_PORT:-8080}:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./nginx/html:/usr/share/nginx/html:ro
       # Media served directly by nginx (with HTTP Range support), read-only.
       - ./media:/media:ro
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost/api/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5

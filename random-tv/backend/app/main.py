@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api.routes import auth, channel, health
+from app.api.routes import admin, auth, channel, health
 
 app = FastAPI(
     title="random-tv",
@@ -11,3 +11,4 @@ app = FastAPI(
 app.include_router(health.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(channel.router, prefix="/api")
+app.include_router(admin.router, prefix="/api")

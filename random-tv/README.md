@@ -31,9 +31,9 @@ Em vez de sortear um episódio quando o usuário acessa, o servidor mantém uma 
 | 2 | Usuários, autenticação, JWT | ✅ Implementada |
 | 3 | Series, Episode, LibraryScanner, ffprobe | ✅ Implementada |
 | 4 | RandomizerService, SchedulerService (24h) | ✅ Implementada |
-| 5 | `GET /api/channel/now` + reprodução MP4 com offset | ⏳ |
-| 6 | Frontend + player | ⏳ |
-| 7 | Painel administrativo | ⏳ |
+| 5 | `GET /api/channel/now` + reprodução MP4 com offset | ✅ Implementada |
+| 6 | Frontend + player | ✅ Implementada |
+| 7 | Painel administrativo | ✅ Implementada |
 
 ---
 
@@ -240,5 +240,28 @@ docker compose exec backend pytest
 
 - **nginx**: serve o frontend, encaminha `/api` para o FastAPI e serve `/media` **diretamente** com suporte a **HTTP Range Requests**.
 - **backend (FastAPI)**: nunca carrega vídeos grandes em memória — apenas devolve a URL e o `offset_seconds`.
+- **frontend (React + Vite + TS)**: SPA servida por um container próprio, atrás do nginx.
 - **postgres**: guarda usuários, séries, episódios e a **grade de programação** (`schedule_items`).
-- **Canal linear**: `GET /api/channel/now` (FASE 5) calcula qual item está no ar e há quantos segundos começou.
+- **Canal linear**: `GET /api/channel/now` calcula qual item está no ar e há quantos segundos começou.
+
+### Rotas do frontend
+
+- `/` — **Player** (login obrigatório). Abre o vídeo no `offset` retornado pelo backend; ao terminar o episódio, busca o próximo automaticamente. Controles de play/pause, volume e tela cheia. Arquitetura preparada para WebSocket (`src/api/socket.ts`).
+- `/login` — autenticação (JWT).
+- `/admin` — **painel administrativo** (somente `ADMIN`): Dashboard, Séries, Biblioteca (scan), Programação (com **PULAR EPISÓDIO**), Usuários e Configurações.
+
+### Principais endpoints da API
+
+| Método | Rota | Papel | Descrição |
+|--------|------|-------|-----------|
+| GET | `/api/health` | público | healthcheck |
+| POST | `/api/auth/login` | público | login (form) → JWT |
+| GET | `/api/auth/me` | autenticado | usuário atual |
+| GET | `/api/channel/now` | autenticado | programa no ar + `offset_seconds` |
+| GET | `/api/admin/dashboard` | ADMIN | episódio atual/próximo + contadores |
+| GET/PATCH | `/api/admin/series` | ADMIN | listar / habilitar / peso |
+| POST | `/api/admin/library/scan` | ADMIN | roda o LibraryScanner |
+| GET | `/api/admin/schedule` | ADMIN | programação futura |
+| POST | `/api/admin/channel/skip` | ADMIN | pula o episódio e recalcula |
+| GET/POST/PATCH/DELETE | `/api/admin/users` | ADMIN | gestão de usuários |
+
