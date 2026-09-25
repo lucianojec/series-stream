@@ -1,0 +1,9 @@
+# Place your video library here, following this structure:
+#
+#   media/friends/season_01/S01E01.mp4
+#   media/friends/season_01/S01E02.mp4
+#   media/modern_family/season_01/S01E01.mp4
+#   media/the_big_bang_theory/season_01/S01E01.mp4
+#   media/todo_mundo_odeia_o_chris/season_01/S01E01.mp4
+#
+# This folder is mounted read-only inside the containers.
