@@ -44,6 +44,34 @@ Em vez de sortear um episódio quando o usuário acessa, o servidor mantém uma 
 - **Docker** e **Docker Compose** (via Docker Desktop com backend WSL2, ou Docker Engine instalado dentro do Ubuntu).
 - Espaço em disco suficiente para a sua biblioteca de vídeos.
 
+### Dependências Python no Windows (desenvolvimento)
+
+O container usa Python 3.12. Para instalar as dependências do backend
+diretamente no Windows, também é possível usar Python 3.14 (64 bits).
+Na pasta `random-tv`, crie um ambiente virtual:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Os pins de Psycopg, Pydantic e SQLAlchemy incluem suporte ao Python 3.14.
+Versões antigas podem causar `No matching distribution found` para
+`psycopg-binary` ou tentar compilar `pydantic-core` a partir do código-fonte.
+Não é necessário instalar Rust para usar as dependências atuais no Windows
+com Python 3.14 de 64 bits.
+
+Para executar os testes do backend:
+
+```powershell
+Set-Location backend
+..\.venv\Scripts\python.exe -m pytest
+```
+
+A instalação Python não substitui o PostgreSQL, o `ffprobe` nem os demais
+serviços usados pela aplicação; para executar o sistema completo, siga
+as instruções de Docker abaixo.
+
 ---
 
 ## 2. Instalação no WSL2
@@ -264,4 +292,3 @@ docker compose exec backend pytest
 | GET | `/api/admin/schedule` | ADMIN | programação futura |
 | POST | `/api/admin/channel/skip` | ADMIN | pula o episódio e recalcula |
 | GET/POST/PATCH/DELETE | `/api/admin/users` | ADMIN | gestão de usuários |
-
