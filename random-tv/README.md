@@ -20,6 +20,7 @@ Em vez de sortear um episódio quando o usuário acessa, o servidor mantém uma 
 8. [Como acessar pela rede local](#8-como-acessar-pela-rede-local)
 9. [Como criar usuário](#9-como-criar-usuário)
 10. [Comandos úteis](#10-comandos-úteis)
+11. [App para Android TV](#11-app-para-android-tv)
 
 ---
 
@@ -261,6 +262,38 @@ docker compose exec backend alembic revision --autogenerate -m "mensagem"
 # Testes (pytest)
 docker compose exec backend pytest
 ```
+
+---
+
+## 11. App para Android TV
+
+A pasta `android-tv/` contém um app nativo (Kotlin + ExoPlayer) para Android TV / Google TV / Fire TV.
+Ao abrir, ele já entra no que está no ar, no ponto certo, e segue a programação sozinho.
+
+**Compilar (Windows)**
+
+Requisitos: JDK 17 em `%LOCALAPPDATA%\Programs\Java\jdk-17` e Android SDK em
+`%LOCALAPPDATA%\Android\Sdk` (`platform-tools`, `platforms;android-35`, `build-tools;35.0.0`).
+
+- No VS Code: `Ctrl+Shift+B` → **Android TV: compilar APK**.
+- No terminal: `cd android-tv` e `.\gradlew.bat assembleDebug`.
+
+O APK sai em `android-tv/app/build/outputs/apk/debug/app-debug.apk`.
+
+**Instalar na TV**
+
+- Copie o APK para um pendrive (ou use um app como *Send files to TV*) e abra-o na TV, permitindo
+  a instalação de fontes desconhecidas; ou
+- ative a depuração na TV (*Opções do desenvolvedor → Depuração USB/de rede*) e rode a task
+  **Android TV: instalar na TV (adb)**, informando o IP da TV.
+
+**Usar**
+
+- Na primeira abertura, informe o endereço do servidor (ex.: `http://192.168.0.10:8080`), usuário e senha.
+  Vale criar um usuário `VIEWER` só para a TV.
+- **OK** mostra o que está passando; **segurar OK** (ou **MENU**) abre as configurações.
+- O app consulta `/api/channel/now` a cada 30 s: troca de episódio quando a programação muda
+  (ex.: **PULAR EPISÓDIO** no admin) e renova o login sozinho quando o token expira.
 
 ---
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">random tv</string>
+    <string name="live">● AO VIVO</string>
+    <string name="loading">Carregando programação…</string>
+    <string name="settings_hint">Segure OK para abrir as configurações</string>
+    <string name="playback_error">Erro ao reproduzir o vídeo</string>
+    <string name="no_connection">Sem conexão com o servidor %1$s</string>
+    <string name="setup_title">Conectar ao servidor</string>
+    <string name="setup_server_hint">http://192.168.0.10:8080</string>
+    <string name="setup_username">Usuário</string>
+    <string name="setup_password">Senha</string>
+    <string name="setup_connect">Conectar</string>
+    <string name="setup_connecting">Conectando…</string>
+    <string name="setup_missing">Preencha o endereço, o usuário e a senha.</string>
+    <string name="bad_login">Usuário ou senha inválidos.</string>
+</resources>

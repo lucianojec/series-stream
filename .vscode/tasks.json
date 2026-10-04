@@ -1,0 +1,39 @@
+{
+  "version": "2.0.0",
+  "options": {
+    "cwd": "${workspaceFolder}/random-tv/android-tv",
+    "shell": {
+      "executable": "powershell.exe",
+      "args": ["-NoProfile", "-Command"]
+    },
+    "env": {
+      "JAVA_HOME": "${env:LOCALAPPDATA}\\Programs\\Java\\jdk-17",
+      "ANDROID_HOME": "${env:LOCALAPPDATA}\\Android\\Sdk",
+      "PATH": "${env:LOCALAPPDATA}\\Programs\\Java\\jdk-17\\bin;${env:LOCALAPPDATA}\\Android\\Sdk\\platform-tools;${env:PATH}"
+    }
+  },
+  "tasks": [
+    {
+      "label": "Android TV: compilar APK",
+      "type": "shell",
+      "command": ".\\gradlew.bat assembleDebug",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Android TV: instalar na TV (adb)",
+      "type": "shell",
+      "command": "adb connect ${input:tvAddress}; adb -s ${input:tvAddress} install -r app\\build\\outputs\\apk\\debug\\app-debug.apk",
+      "dependsOn": "Android TV: compilar APK",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "tvAddress",
+      "type": "promptString",
+      "description": "IP e porta ADB da TV",
+      "default": "192.168.0.50:5555"
+    }
+  ]
+}
