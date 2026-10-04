@@ -108,3 +108,50 @@ def test_missing_media_root_returns_empty_summary(db_session: Session, tmp_path:
 
     assert summary.files_scanned == 0
     assert _count(db_session, Series) == 0
+
+
+def test_episodes_numbered_by_alphabetical_order(db_session: Session, tmp_path: Path) -> None:
+    # Free-form file names with no SxxEyy pattern; order comes from the names.
+    _touch(tmp_path / "chris" / "season_01" / "c - piloto.mp4")
+    _touch(tmp_path / "chris" / "season_01" / "a - primeiro.mp4")
+    _touch(tmp_path / "chris" / "season_01" / "b - segundo.mp4")
+
+    scan_library(db_session, media_root=tmp_path, probe=fake_probe)
+
+    episodes = db_session.scalars(
+        select(Episode)
+        .join(Series)
+        .where(Series.slug == "chris")
+        .order_by(Episode.episode_number)
+    ).all()
+    assert [e.episode_number for e in episodes] == [1, 2, 3]
+    assert [e.title for e in episodes] == ["a - primeiro", "b - segundo", "c - piloto"]
+    assert episodes[0].file_path == "chris/season_01/a - primeiro.mp4"
+
+
+def test_season_number_taken_from_folder_name(db_session: Session, tmp_path: Path) -> None:
+    _touch(tmp_path / "chris" / "season_01" / "ep.mp4")
+    _touch(tmp_path / "chris" / "season_03" / "ep.mp4")
+
+    scan_library(db_session, media_root=tmp_path, probe=fake_probe)
+
+    seasons = sorted(
+        s.season_number for s in db_session.scalars(select(Season))
+    )
+    assert seasons == [1, 3]
+
+
+def test_videos_without_season_folder_become_season_one(
+    db_session: Session, tmp_path: Path
+) -> None:
+    _touch(tmp_path / "chris" / "beta.mp4")
+    _touch(tmp_path / "chris" / "alpha.mp4")
+
+    scan_library(db_session, media_root=tmp_path, probe=fake_probe)
+
+    episodes = db_session.scalars(
+        select(Episode).join(Series).where(Series.slug == "chris").order_by(Episode.episode_number)
+    ).all()
+    assert [(e.season_number, e.episode_number) for e in episodes] == [(1, 1), (1, 2)]
+    assert [e.title for e in episodes] == ["alpha", "beta"]
+

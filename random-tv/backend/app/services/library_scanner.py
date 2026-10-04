@@ -1,7 +1,13 @@
 """LibraryScanner: walk the media root and register series/seasons/episodes.
 
 Expected layout:
-    <media_root>/<series_slug>/season_XX/SxxEyy.mp4
+    <media_root>/<any series folder>/<any season folder>/<any video file>
+
+Folder and file names are free-form. Series come from the top-level folders,
+seasons from their sub-folders (the season number is taken from the first
+number in the folder name, falling back to its position), and episodes are
+numbered by the alphabetical order of the video files inside each season, so
+files never need to be renamed.
 
 Metadata (duration, resolution, codecs, bitrate, size) is read via ffprobe.
 The scan never modifies or converts the video files.
@@ -25,7 +31,7 @@ from app.services.ffprobe import FFprobeError, MediaInfo, probe_media
 logger = logging.getLogger(__name__)
 
 VIDEO_EXTENSIONS = {".mp4", ".mkv", ".webm", ".m4v", ".avi", ".mov"}
-EPISODE_RE = re.compile(r"[Ss](\d{1,3})[Ee](\d{1,3})")
+SEASON_NUMBER_RE = re.compile(r"\d+")
 
 ProbeFn = Callable[[str | Path], MediaInfo]
 
@@ -72,6 +78,7 @@ def _upsert_episode(
     season_number: int,
     episode_number: int,
     file_path: str,
+    title: str,
     info: MediaInfo,
     summary: ScanSummary,
 ) -> None:
@@ -93,7 +100,7 @@ def _upsert_episode(
         db.add(episode)
 
     if not episode.title:
-        episode.title = f"S{season_number:02d}E{episode_number:02d}"
+        episode.title = title or f"S{season_number:02d}E{episode_number:02d}"
     episode.file_path = file_path
     episode.duration_seconds = info.duration_seconds
     episode.width = info.width
@@ -110,6 +117,75 @@ def _upsert_episode(
         summary.episodes_updated += 1
 
 
+def _parse_season_number(name: str, ordinal: int) -> int:
+    match = SEASON_NUMBER_RE.search(name)
+    return int(match.group()) if match else ordinal
+
+
+def _video_files(folder: Path) -> list[Path]:
+    return sorted(
+        (
+            p
+            for p in folder.rglob("*")
+            if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
+        ),
+        key=lambda p: p.as_posix().lower(),
+    )
+
+
+def _scan_season(
+    db: Session,
+    root: Path,
+    series: Series,
+    season_number: int,
+    files: list[Path],
+    probe: ProbeFn,
+    summary: ScanSummary,
+) -> None:
+    if not files:
+        return
+    _ensure_season(db, series.id, season_number, summary)
+
+    episode_number = 0
+    for file in files:
+        summary.files_scanned += 1
+        try:
+            info = probe(file)
+        except FFprobeError as exc:
+            summary.errors.append(str(exc))
+            logger.warning("ffprobe error: %s", exc)
+            continue
+
+        episode_number += 1
+        rel_path = file.relative_to(root).as_posix()
+        _upsert_episode(
+            db, series.id, season_number, episode_number, rel_path, file.stem, info, summary
+        )
+
+
+def _scan_series(
+    db: Session,
+    root: Path,
+    series: Series,
+    series_dir: Path,
+    probe: ProbeFn,
+    summary: ScanSummary,
+) -> None:
+    season_dirs = sorted(
+        (p for p in series_dir.iterdir() if p.is_dir()),
+        key=lambda p: p.name.lower(),
+    )
+    if season_dirs:
+        for ordinal, season_dir in enumerate(season_dirs, start=1):
+            season_number = _parse_season_number(season_dir.name, ordinal)
+            _scan_season(
+                db, root, series, season_number, _video_files(season_dir), probe, summary
+            )
+    else:
+        # No sub-folders: treat every video directly under the series as season 1.
+        _scan_season(db, root, series, 1, _video_files(series_dir), probe, summary)
+
+
 def scan_library(
     db: Session,
     media_root: str | Path | None = None,
@@ -122,32 +198,11 @@ def scan_library(
         logger.warning("Media root %s does not exist", root)
         return summary
 
-    for series_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+    for series_dir in sorted(
+        (p for p in root.iterdir() if p.is_dir()), key=lambda p: p.name.lower()
+    ):
         series = _get_or_create_series(db, series_dir.name, summary)
-
-        for file in sorted(series_dir.rglob("*")):
-            if not file.is_file() or file.suffix.lower() not in VIDEO_EXTENSIONS:
-                continue
-            match = EPISODE_RE.search(file.name)
-            if match is None:
-                continue
-
-            season_number = int(match.group(1))
-            episode_number = int(match.group(2))
-            summary.files_scanned += 1
-
-            try:
-                info = probe(file)
-            except FFprobeError as exc:
-                summary.errors.append(str(exc))
-                logger.warning("ffprobe error: %s", exc)
-                continue
-
-            _ensure_season(db, series.id, season_number, summary)
-            rel_path = file.relative_to(root).as_posix()
-            _upsert_episode(
-                db, series.id, season_number, episode_number, rel_path, info, summary
-            )
+        _scan_series(db, root, series, series_dir, probe, summary)
 
     db.commit()
     return summary

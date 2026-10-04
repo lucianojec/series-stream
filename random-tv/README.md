@@ -30,7 +30,7 @@ Em vez de sortear um episódio quando o usuário acessa, o servidor mantém uma 
 | 1 | Estrutura, Docker Compose, FastAPI, PostgreSQL, SQLAlchemy, Alembic, Nginx, `/api/health` | ✅ Implementada |
 | 2 | Usuários, autenticação, JWT | ✅ Implementada |
 | 3 | Series, Episode, LibraryScanner, ffprobe | ✅ Implementada |
-| 4 | RandomizerService, SchedulerService (24h) | ✅ Implementada |
+| 4 | SequentialProgrammer, SchedulerService (24h) | ✅ Implementada |
 | 5 | `GET /api/channel/now` + reprodução MP4 com offset | ✅ Implementada |
 | 6 | Frontend + player | ✅ Implementada |
 | 7 | Painel administrativo | ✅ Implementada |

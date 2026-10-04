@@ -2,16 +2,14 @@
 
 Uses real episode durations (from ffprobe). Does not depend on FFmpeg running.
 """
-import random
 from datetime import datetime, timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.timeutils import utcnow
-from app.models.episode import Episode
 from app.models.schedule import STATUS_SCHEDULED, ScheduleItem
-from app.services.randomizer import RandomizerService
+from app.services.programmer import SequentialProgrammer
 
 # Fallback used only if an episode has no duration from ffprobe.
 DEFAULT_DURATION_SECONDS = 1800.0
@@ -22,28 +20,20 @@ MAX_ITEMS_PER_FILL = 5000
 
 
 class SchedulerService:
-    def __init__(self, db: Session, rng: random.Random | None = None) -> None:
+    def __init__(self, db: Session, block_size: int | None = None) -> None:
         self.db = db
-        self.randomizer = RandomizerService(db, rng)
+        self.programmer = SequentialProgrammer(db, block_size)
 
     def _last_item(self) -> ScheduleItem | None:
         return self.db.scalar(
             select(ScheduleItem).order_by(ScheduleItem.start_time.desc()).limit(1)
         )
 
-    def _fill(
-        self,
-        now: datetime,
-        hours: int,
-        cursor: datetime,
-        previous_series_id: int | None,
-        used_episode_ids: set[int],
-        max_items: int,
-    ) -> int:
+    def _fill(self, now: datetime, hours: int, cursor: datetime, max_items: int) -> int:
         horizon = now + timedelta(hours=hours)
         created = 0
         while cursor < horizon and created < max_items:
-            episode = self.randomizer.pick_next(previous_series_id, used_episode_ids)
+            episode = self.programmer.pick_next()
             if episode is None:
                 break
 
@@ -57,7 +47,6 @@ class SchedulerService:
                     status=STATUS_SCHEDULED,
                 )
             )
-            previous_series_id = episode.series_id
             cursor = end
             created += 1
 
@@ -74,37 +63,25 @@ class SchedulerService:
         now = now or utcnow()
 
         last = self._last_item()
-        if last is not None and last.end_time > now:
-            cursor = last.end_time
-            episode = self.db.get(Episode, last.episode_id)
-            previous_series_id = episode.series_id if episode else None
-        else:
-            cursor = now
-            previous_series_id = None
+        cursor = last.end_time if last is not None and last.end_time > now else now
 
-        used_episode_ids: set[int] = set(
-            self.db.scalars(
-                select(ScheduleItem.episode_id).where(ScheduleItem.end_time > now)
-            )
-        )
-        return self._fill(now, hours, cursor, previous_series_id, used_episode_ids, max_items)
+        self.programmer.prime()
+        return self._fill(now, hours, cursor, max_items)
 
     def skip_current(self, now: datetime | None = None) -> ScheduleItem | None:
         """Skip the program on air and recompute the schedule from ``now``."""
         now = now or utcnow()
         current = self.current_item(now)
 
-        # Remove the current program and everything scheduled after it.
-        self.db.execute(delete(ScheduleItem).where(ScheduleItem.end_time > now))
+        # Drop everything scheduled after the current program and cut the
+        # current one short so the next episode in the sequence starts now.
+        self.db.execute(delete(ScheduleItem).where(ScheduleItem.start_time > now))
+        if current is not None:
+            current.end_time = now
         self.db.commit()
 
-        if current is not None:
-            episode = self.db.get(Episode, current.episode_id)
-            used = {current.episode_id}
-            previous_series_id = episode.series_id if episode else None
-            self._fill(now, 24, now, previous_series_id, used, MAX_ITEMS_PER_FILL)
-        else:
-            self.ensure_schedule(now=now)
+        self.programmer.prime()
+        self._fill(now, 24, now, MAX_ITEMS_PER_FILL)
 
         return self.current_item(now)
 
