@@ -7,7 +7,24 @@ export interface User {
   active: boolean;
 }
 
+export type ContentType = "series" | "documentary";
+
+/** A channel the user can choose to watch. */
+export interface Channel {
+  id: number;
+  name: string;
+  content_type: ContentType;
+  episode_count: number;
+  season_count: number;
+  current_title: string | null;
+  current_season: number;
+  current_episode: number;
+}
+
 export interface ChannelNow {
+  channel_id: number;
+  channel_name: string;
+  content_type: ContentType;
   episode_id: number;
   series: string;
   season: number;

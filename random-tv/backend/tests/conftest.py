@@ -1,4 +1,5 @@
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,8 +8,18 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401  register all tables on Base.metadata
+from app.core.config import settings
 from app.core.database import Base, get_db
 from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def isolated_media_root(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Never look at the real /media: by default tests run without a media root."""
+    missing: Path = tmp_path_factory.mktemp("no-media") / "missing"
+    monkeypatch.setattr(settings, "media_root", str(missing))
 
 
 @pytest.fixture

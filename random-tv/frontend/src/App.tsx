@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { Channels } from "./pages/Channels";
 import { Login } from "./pages/Login";
 import { Player } from "./pages/Player";
 import { AdminLayout } from "./pages/admin/AdminLayout";
@@ -18,6 +19,14 @@ export function App() {
       <Route path="/login" element={<Login />} />
       <Route
         path="/"
+        element={
+          <ProtectedRoute>
+            <Channels />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/channels/:channelId"
         element={
           <ProtectedRoute>
             <Player />

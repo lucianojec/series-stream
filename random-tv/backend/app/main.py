@@ -4,7 +4,7 @@ from app.api.routes import admin, auth, channel, health
 
 app = FastAPI(
     title="random-tv",
-    description="Linear TV channel for a personal local video library.",
+    description="Personal live TV channels for a local video library.",
     version="0.1.0",
 )
 

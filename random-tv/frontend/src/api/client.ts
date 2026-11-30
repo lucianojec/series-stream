@@ -1,4 +1,4 @@
-import type { ChannelNow, User } from "../types";
+import type { Channel, ChannelNow, User } from "../types";
 
 const TOKEN_KEY = "randomtv_token";
 
@@ -37,7 +37,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     let detail = response.statusText;
     try {
       const body = await response.json();
-      if (body?.detail) detail = body.detail;
+      if (typeof body?.detail === "string") detail = body.detail;
+      else if (response.status === 422) detail = "Dados inválidos.";
     } catch {
       // ignore parse errors
     }
@@ -67,6 +68,10 @@ export function getMe(): Promise<User> {
   return request<User>("/auth/me");
 }
 
-export function getChannelNow(): Promise<ChannelNow> {
-  return request<ChannelNow>("/channel/now");
+export function listChannels(): Promise<Channel[]> {
+  return request<Channel[]>("/channels");
+}
+
+export function getChannelNow(channelId: number): Promise<ChannelNow> {
+  return request<ChannelNow>(`/channels/${channelId}/now`);
 }

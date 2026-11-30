@@ -80,7 +80,12 @@ def test_dashboard_reports_counts(client: TestClient, db_session: Session) -> No
     assert body["series_count"] == 1
     assert body["episode_count"] == 3
     assert body["library_hours"] == 1.5  # 3 * 1800s
-    assert body["current"] is not None
+    (channel,) = body["channels"]
+    assert channel["name"] == "Friends"
+    assert channel["enabled"] is True
+    assert channel["available_count"] == 3
+    assert channel["current"] is not None
+    assert channel["next"] is not None
 
 
 def test_series_toggle_and_weight(client: TestClient, db_session: Session) -> None:
@@ -102,11 +107,11 @@ def test_series_toggle_and_weight(client: TestClient, db_session: Session) -> No
 
 def test_skip_recomputes_schedule(client: TestClient, db_session: Session) -> None:
     _make_admin(db_session)
-    _make_library(db_session)
+    series = _make_library(db_session)
     headers = _token(client, "admin")
 
-    before = client.get("/api/channel/now", headers=headers).json()
-    skipped = client.post("/api/admin/channel/skip", headers=headers)
+    before = client.get(f"/api/channels/{series.id}/now", headers=headers).json()
+    skipped = client.post(f"/api/admin/channels/{series.id}/skip", headers=headers)
 
     assert skipped.status_code == 200
     body = skipped.json()
@@ -165,7 +170,7 @@ def test_scan_endpoint_runs(client: TestClient, db_session: Session, tmp_path, m
     _make_admin(db_session)
     headers = _token(client, "admin")
     # point the scanner at an empty temp dir via settings
-    monkeypatch.setattr("app.services.library_scanner.settings.media_root", str(tmp_path))
+    monkeypatch.setattr("app.core.config.settings.media_root", str(tmp_path))
 
     response = client.post("/api/admin/library/scan", headers=headers)
     assert response.status_code == 200
@@ -174,11 +179,24 @@ def test_scan_endpoint_runs(client: TestClient, db_session: Session, tmp_path, m
 
 def test_schedule_endpoint_returns_items(client: TestClient, db_session: Session) -> None:
     _make_admin(db_session)
-    _make_library(db_session)
+    series = _make_library(db_session)
     headers = _token(client, "admin")
 
-    items = client.get("/api/admin/schedule", headers=headers, params={"limit": 5}).json()
-    assert len(items) > 0
+    items = client.get(
+        "/api/admin/schedule", headers=headers, params={"channel_id": series.id, "limit": 5}
+    ).json()
+    assert len(items) == 5
+    assert {item["channel_id"] for item in items} == {series.id}
     assert items[0]["series"] == "Friends"
     assert "start_time" in items[0]
-    _ = db_session.scalar(select(func.count()).select_from(ScheduleItem))
+    total = db_session.scalar(select(func.count()).select_from(ScheduleItem))
+    assert total is not None and total > 5
+
+
+def test_schedule_requires_a_channel(client: TestClient, db_session: Session) -> None:
+    _make_admin(db_session)
+    headers = _token(client, "admin")
+
+    assert client.get("/api/admin/schedule", headers=headers).status_code == 422
+    unknown = client.get("/api/admin/schedule", headers=headers, params={"channel_id": 99})
+    assert unknown.status_code == 404

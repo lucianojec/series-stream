@@ -15,14 +15,14 @@ export function AdminLayout() {
           <NavLink to="/admin" end>
             Dashboard
           </NavLink>
-          <NavLink to="/admin/series">Séries</NavLink>
+          <NavLink to="/admin/series">Canais</NavLink>
           <NavLink to="/admin/library">Biblioteca</NavLink>
           <NavLink to="/admin/schedule">Programação</NavLink>
           <NavLink to="/admin/users">Usuários</NavLink>
           <NavLink to="/admin/settings">Configurações</NavLink>
         </nav>
         <div className="admin__foot">
-          <NavLink to="/">▶ Player</NavLink>
+          <NavLink to="/">▶ Assistir</NavLink>
           <span className="muted">{user?.username}</span>
           <button className="link" onClick={logout}>
             Sair

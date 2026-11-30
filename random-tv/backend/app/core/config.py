@@ -24,9 +24,6 @@ class Settings(BaseSettings):
     media_root: str = "/media"
     media_url_prefix: str = "/media"
 
-    # Programming: how many episodes of a series play before moving to the next.
-    episodes_per_block: int = 4
-
 
 @lru_cache
 def get_settings() -> Settings:

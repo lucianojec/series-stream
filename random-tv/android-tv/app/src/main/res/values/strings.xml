@@ -3,9 +3,32 @@
     <string name="app_name">random tv</string>
     <string name="live">● AO VIVO</string>
     <string name="loading">Carregando programação…</string>
-    <string name="settings_hint">Segure OK para abrir as configurações</string>
-    <string name="playback_error">Erro ao reproduzir o vídeo</string>
+    <string name="waiting_next">Aguardando o próximo programa…</string>
+    <string name="settings_hint">Voltar: escolher outro canal · Segure OK: configurações</string>
+    <string name="settings_hint_menu">Volte à lista de canais para abrir as configurações.</string>
+    <string name="playback_error">Não foi possível reproduzir o vídeo</string>
     <string name="no_connection">Sem conexão com o servidor %1$s</string>
+    <string name="retry">Tentar novamente</string>
+    <string name="back_to_channels">Voltar aos canais</string>
+    <string name="channels_title">O que você quer assistir?</string>
+    <string name="channels_refresh">Atualizar</string>
+    <string name="channels_settings">Configurações</string>
+    <string name="channels_loading">Carregando canais…</string>
+    <string name="channels_empty">Nenhum canal disponível no momento.</string>
+    <string name="server_outdated">O servidor não oferece a lista de canais. Atualize o servidor e tente novamente.</string>
+    <string name="type_series">Série</string>
+    <string name="type_documentary">Documentários</string>
+    <string name="channel_now">● Agora: %1$s</string>
+    <plurals name="episode_count">
+        <item quantity="one">%1$d episódio</item>
+        <item quantity="many">%1$d episódios</item>
+        <item quantity="other">%1$d episódios</item>
+    </plurals>
+    <plurals name="video_count">
+        <item quantity="one">%1$d vídeo</item>
+        <item quantity="many">%1$d vídeos</item>
+        <item quantity="other">%1$d vídeos</item>
+    </plurals>
     <string name="setup_title">Conectar ao servidor</string>
     <string name="setup_server_hint">http://192.168.0.10:8080</string>
     <string name="setup_username">Usuário</string>

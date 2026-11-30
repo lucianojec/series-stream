@@ -1,14 +1,16 @@
-"""Seed the initial admin user from environment variables.
+"""Seed the initial admin user and the schedule of every channel.
 
 Run once at startup (after migrations). Idempotent: it does nothing if a user
-with ADMIN_USERNAME already exists.
+with ADMIN_USERNAME already exists, and schedules are only extended.
 """
 from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.security import hash_password
+from app.models.series import Series
 from app.models.user import User, UserRole
+from app.services.scheduler import SchedulerService
 
 
 def seed_admin() -> None:
@@ -32,5 +34,17 @@ def seed_admin() -> None:
         db.close()
 
 
+def seed_schedules() -> None:
+    """Start the clock of channels that have videos but no schedule yet."""
+    db = SessionLocal()
+    try:
+        scheduler = SchedulerService(db)
+        for series in db.scalars(select(Series)).all():
+            scheduler.ensure_schedule(series)
+    finally:
+        db.close()
+
+
 if __name__ == "__main__":
     seed_admin()
+    seed_schedules()

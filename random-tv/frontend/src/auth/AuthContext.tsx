@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { clearToken, getMe, getToken, login as apiLogin } from "../api/client";
 import type { User } from "../types";
@@ -43,10 +43,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await getMe());
   }
 
-  function logout() {
+  const logout = useCallback(() => {
     clearToken();
     setUser(null);
-  }
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>

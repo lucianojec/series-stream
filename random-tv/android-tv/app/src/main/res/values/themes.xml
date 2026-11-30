@@ -2,10 +2,26 @@
 <resources>
     <color name="background">#0B0B0F</color>
     <color name="accent">#E50914</color>
+    <!-- Lighter, so that small text stays readable on the cards. -->
+    <color name="accent_text">#FF6B72</color>
 
     <style name="Theme.RandomTv" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:colorAccent">@color/accent</item>
+    </style>
+
+    <style name="TvButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/button_background</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:textColor">@android:color/white</item>
+        <item name="android:textSize">16sp</item>
     </style>
 </resources>

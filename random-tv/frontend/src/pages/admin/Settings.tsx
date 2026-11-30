@@ -15,7 +15,7 @@ export function Settings() {
       <table className="table">
         <tbody>
           <tr>
-            <td>Pasta de mídia</td>
+            <td>Pasta de mídia (dentro do container)</td>
             <td>
               <code>{data.media_root}</code>
             </td>
@@ -31,11 +31,11 @@ export function Settings() {
             <td>{data.access_token_expire_minutes}</td>
           </tr>
           <tr>
-            <td>Horizonte da programação (h)</td>
+            <td>Horizonte da programação por canal (h)</td>
             <td>{data.schedule_horizon_hours}</td>
           </tr>
           <tr>
-            <td>Séries</td>
+            <td>Canais</td>
             <td>{data.series_count}</td>
           </tr>
           <tr>
@@ -43,7 +43,7 @@ export function Settings() {
             <td>{data.episode_count}</td>
           </tr>
           <tr>
-            <td>Itens na programação</td>
+            <td>Itens na programação (todos os canais)</td>
             <td>{data.scheduled_items}</td>
           </tr>
         </tbody>

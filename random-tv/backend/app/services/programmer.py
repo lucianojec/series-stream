@@ -1,137 +1,87 @@
-"""SequentialProgrammer: build the linear channel as round-robin blocks.
+"""ChannelProgrammer: decides which episode a channel plays next.
 
 Rules:
-    1. only enabled series and enabled episodes take part;
-    2. each series plays its episodes in order (season, then episode);
-    3. a "block" is N consecutive episodes of the same series;
-    4. after a block, move on to the next series (round-robin) and play its
-       block, and so on;
-    5. when a series reaches its last episode it wraps back to the first.
+    1. only enabled and available episodes of the channel take part;
+    2. a series starts at a random episode, then plays in order (season, then
+       episode) and wraps back to the first one;
+    3. a documentary collection plays every item once in shuffled order before
+       starting a new, differently shuffled cycle.
 
-Example with N=4 and three series (A, B, C):
-    A1 A2 A3 A4  B1 B2 B3 B4  C1 C2 C3 C4  A5 A6 A7 A8  B5 B6 B7 B8 ...
-
-The whole position is reconstructed from the existing schedule so that
-successive fills (and skips) keep the sequence going without gaps.
+There is no hidden state: everything derives from the channel's persisted seed
+and from the item that aired last. The shuffle ranks each item by a hash of
+(seed, cycle, id), so adding or removing an item never reorders the others.
 """
-from collections import defaultdict
+import hashlib
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.models.episode import Episode
-from app.models.schedule import ScheduleItem
-from app.models.series import Series
+from app.models.series import CONTENT_DOCUMENTARY, Series
 
 
-class SequentialProgrammer:
-    def __init__(self, db: Session, block_size: int | None = None) -> None:
-        self.db = db
-        size = block_size if block_size is not None else settings.episodes_per_block
-        self.block_size = max(1, size)
-        self._series_order: list[int] = []
-        self._episodes: dict[int, list[Episode]] = {}
-        self._play_count: dict[int, int] = defaultdict(int)
-        self._series_index = 0
-        self._block_count = 0
-        self._loaded = False
-
-    def _load_library(self) -> None:
-        stmt = (
+def playable_episodes(db: Session, series_id: int) -> list[Episode]:
+    """Episodes a channel may air, in season/episode order."""
+    return list(
+        db.scalars(
             select(Episode)
-            .join(Series)
-            .where(Episode.enabled.is_(True), Series.enabled.is_(True))
-            .options(selectinload(Episode.series))
-            .order_by(
-                Series.id,
-                Episode.season_number,
-                Episode.episode_number,
-                Episode.id,
+            .where(
+                Episode.series_id == series_id,
+                Episode.enabled.is_(True),
+                Episode.available.is_(True),
             )
+            .order_by(Episode.season_number, Episode.episode_number, Episode.id)
         )
-        episodes: dict[int, list[Episode]] = defaultdict(list)
-        for episode in self.db.scalars(stmt):
-            episodes[episode.series_id].append(episode)
-        self._episodes = dict(episodes)
-        self._series_order = sorted(episodes.keys())
-        self._loaded = True
+    )
 
-    def prime(self) -> None:
-        """Reconstruct the round-robin position from the existing schedule."""
-        self._load_library()
-        self._play_count = defaultdict(int)
-        self._series_index = 0
-        self._block_count = 0
-        if not self._series_order:
-            return
 
-        counts = self.db.execute(
-            select(Episode.series_id, func.count())
-            .join(ScheduleItem, ScheduleItem.episode_id == Episode.id)
-            .group_by(Episode.series_id)
-        )
-        for series_id, count in counts:
-            self._play_count[series_id] = count
+def _position(episode: Episode) -> tuple[int, int, int]:
+    return (episode.season_number, episode.episode_number, episode.id)
 
-        last_series_id = self.db.scalar(
-            select(Episode.series_id)
-            .join(ScheduleItem, ScheduleItem.episode_id == Episode.id)
-            .order_by(ScheduleItem.start_time.desc())
-            .limit(1)
-        )
-        if last_series_id is None or last_series_id not in self._series_order:
-            return
 
-        trailing = self._trailing_run(last_series_id)
-        position = self._series_order.index(last_series_id)
-        if trailing >= self.block_size:
-            self._series_index = (position + 1) % len(self._series_order)
-            self._block_count = 0
-        else:
-            self._series_index = position
-            self._block_count = trailing
+class ChannelProgrammer:
+    def __init__(self, series: Series, seed: str, episodes: list[Episode]) -> None:
+        self.seed = seed
+        self.episodes = episodes
+        self.shuffled = series.content_type == CONTENT_DOCUMENTARY
 
-    def _trailing_run(self, series_id: int) -> int:
-        """Count how many of the most recent items belong to ``series_id``."""
-        rows = self.db.execute(
-            select(Episode.series_id)
-            .join(ScheduleItem, ScheduleItem.episode_id == Episode.id)
-            .order_by(ScheduleItem.start_time.desc())
-            .limit(self.block_size)
-        )
-        run = 0
-        for (series,) in rows:
-            if series != series_id:
-                break
-            run += 1
-        return run
+    def _rank(self, cycle: int, episode_id: int) -> str:
+        # With two items the only order that never repeats back to back is alternating.
+        salt = cycle if len(self.episodes) > 2 else 0
+        return hashlib.sha256(f"{self.seed}:{salt}:{episode_id}".encode()).hexdigest()
 
-    def pick_next(self) -> Episode | None:
-        """Return the next episode in the sequence, or ``None`` if empty."""
-        if not self._loaded:
-            self._load_library()
-        if not self._series_order:
-            return None
+    def order(self, cycle: int) -> list[Episode]:
+        """The order of a whole cycle (before avoiding a back-to-back repetition)."""
+        if not self.shuffled:
+            return self.episodes
+        return sorted(self.episodes, key=lambda e: self._rank(cycle, e.id))
 
-        episodes: list[Episode] = []
-        for _ in range(len(self._series_order)):
-            series_id = self._series_order[self._series_index]
-            episodes = self._episodes.get(series_id, [])
-            if episodes:
-                break
-            self._advance_series()
-        else:
-            return None
+    def first(self) -> Episode:
+        """Random starting point, always the same for the same seed and library."""
+        if self.shuffled:
+            return self.order(0)[0]
+        digest = hashlib.sha256(f"{self.seed}:start".encode()).hexdigest()
+        return self.episodes[int(digest, 16) % len(self.episodes)]
 
-        cursor = self._play_count[series_id] % len(episodes)
-        episode = episodes[cursor]
-        self._play_count[series_id] += 1
-        self._block_count += 1
-        if self._block_count >= self.block_size:
-            self._advance_series()
-        return episode
+    def is_cycle_complete(self, played: set[int]) -> bool:
+        return all(e.id in played for e in self.episodes)
 
-    def _advance_series(self) -> None:
-        self._series_index = (self._series_index + 1) % len(self._series_order)
-        self._block_count = 0
+    def next(self, previous: Episode, cycle: int, played: set[int]) -> tuple[Episode, int]:
+        """Episode after ``previous`` and its cycle.
+
+        ``played`` holds the ids already aired in ``cycle``.
+        """
+        if not self.shuffled:
+            for episode in self.episodes:
+                if _position(episode) > _position(previous):
+                    return episode, cycle
+            return self.episodes[0], cycle + 1
+
+        remaining = [e for e in self.order(cycle) if e.id not in played]
+        if not remaining:
+            cycle += 1
+            remaining = self.order(cycle)
+            # A new cycle must not open with what has just been shown.
+            if len(remaining) > 1 and remaining[0].id == previous.id:
+                return remaining[1], cycle
+        return remaining[0], cycle

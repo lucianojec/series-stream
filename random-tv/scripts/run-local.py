@@ -53,11 +53,12 @@ def main() -> None:
 
     from app.core.config import settings
     from app.main import app
-    from app.seed import seed_admin
+    from app.seed import seed_admin, seed_schedules
 
     # Same steps as backend/entrypoint.sh.
     command.upgrade(Config(str(BACKEND / "alembic.ini")), "head")
     seed_admin()
+    seed_schedules()
 
     app.mount(settings.media_url_prefix, StaticFiles(directory=settings.media_root), name="media")
 

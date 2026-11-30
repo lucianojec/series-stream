@@ -48,6 +48,9 @@ class Episode(Base):
     file_size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Whether the last check could read the file. Independent from `enabled`, which is
+    # the administrator's decision.
+    available: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     last_played_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     series: Mapped["Series"] = relationship(back_populates="episodes")
